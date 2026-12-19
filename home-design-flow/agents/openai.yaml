@@ -1,0 +1,4 @@
+interface:
+  display_name: "home-design-flow（住宅量房到效果图）"
+  short_description: "手绘量房转 CAD、白模与酷家乐交接、按图匹配风格和局部精修"
+  default_prompt: "使用 $home-design-flow 根据我的资料和目标完成住宅设计任务，只执行本次需要的步骤。"
