@@ -30,14 +30,24 @@
 
 | 任务 | 所需环境 |
 |---|---|
-| 整理需求、编写提示词、准备酷家乐交接任务 | Codex，读图时需要图像理解能力 |
+| 整理需求、编写提示词、接收酷家乐底图 | Codex，读图时需要图像理解能力 |
 | 平面线稿与初版 DXF | Python 3.10 或更高版本，轻量脚本仅用标准库 |
-| 尺寸校验、分层 DXF、平面预览 | 在技能目录里用虚拟环境运行 `python -m pip install -r scripts/requirements.txt` |
+| 尺寸校验、分层 DXF、平面预览 | 在技能目录运行 `python -B scripts/environment.py --install cad` |
 | 三维白模与机位图 | 可执行 Blender，建议使用 4.5 LTS |
 | 实际生成或修改效果图 | 当前会话需具备相应的图像工具 |
 
-技能原文保留了作者的 Windows 环境示例。其他电脑无需创建相同盘符。可以告诉 Codex “请先定位本机 Python 和 Blender，按实际路径运行，缺少依赖时先说明”。安装技能本身不会安装这些软件。
+先检查系统、已有环境和应用。进入技能目录运行 `python -B scripts/environment.py` 查看可用环境，加 `--install cad` 或 `--install blender` 只补缺项。若缺少 Python 或包管理器，按[环境说明](home-design-flow/references/workflow.md)操作。Windows 用户可使用 py -3，Mac 用户可使用 python3。酷家乐由其他对话操作，这里接收已有底图。
 
-酷家乐部分提供建模和交接流程。直接操作网页需要另有浏览器控制能力和用户本人的登录状态。图纸识别结果请结合实测尺寸复核。
+## 从选片到精渲
+
+先定设计范围。可以只还原，也可以授权完善或重新设计。主机位优先正面一点透视，斜向两点透视，立线垂直，完成面以上 1200 mm。镜头默认 32 mm，全画幅短于 28 mm 要先获得许可。先拍 640×400 的预览，核对主体裁切、遮挡、画边拉伸、重复机位。选定后从同一份模型只精渲指定机位。见[机位操作](home-design-flow/references/camera.md)。模型及机位记录变更后须重新选片。两次输出保留场景清单。外链贴图、复杂着色器、视觉遮挡和 AI 改图仍需逐图核实。
+
+## 持续添加风格
+
+按[模板](home-design-flow/references/styles/添加风格.md)每个风格写一份 Markdown，放在项目的「风格库」或用户目录的 `.home-design-flow/styles` 下。指定风格或技能优先，也可自动匹配，同一底图可用同一技能多案或多技能比较，微调接上次结果。检查项目配方可运行 `python -B scripts/styles.py "原木" --project 项目路径`。公开仓库只包含通用文字配方，个人与公司资料保留在库外。
+
+## 校验
+
+从仓库根目录用带 CAD 依赖的解释器执行 `python -B -m unittest discover -s tests`。分段尺寸需同时绑定实际墙和口径，未绑定可先出草稿。非草稿须明确确认，版本摘要见[量房规则](home-design-flow/references/survey.md)。尺寸及输出仍需现场复核。
 
 [技能入口](home-design-flow/SKILL.md) · [量房与平面](home-design-flow/references/survey.md) · [模型与交接](home-design-flow/references/model.md) · [来源及第三方许可](home-design-flow/references/sources.md)

@@ -157,7 +157,14 @@ def load_views(path):
             v["eye_height"] = EYE_HEIGHT_MM
         if not math.isfinite(v.get("eye_height", 0)) or v["eye_height"] <= 0:
             raise ValueError("相机视高应为正数，单位为毫米")
-        v.setdefault("lens_mm", 18)
+        v.setdefault("floor_z_mm", 0)
+        lens = v.setdefault("lens_mm", 32)
+        if not math.isfinite(lens) or not 20 <= lens <= 200:
+            raise ValueError("请核对全画幅焦距，常规正面建议 28–35 mm")
+        if lens < 28 and v.get("wide_approved") is not True:
+            raise ValueError("优先后退或移轴。局促空间短于 28 mm 时须先问设计师，获准再设 wide_approved")
+        if not math.isfinite(v.get("floor_z_mm", 0)) or not math.isfinite(v.get("shift_y", 0)):
+            raise ValueError("完成面或移轴数值无效")
         mode = v.setdefault("perspective", "front")
         if mode not in ("front", "oblique"):
             raise ValueError("perspective 应为 front 或 oblique")
@@ -166,7 +173,14 @@ def load_views(path):
         dx, dy = tx - px, ty - py
         if not all(map(math.isfinite, (px, py, tx, ty))) or not (dx or dy):
             raise ValueError("机位和看向需为不同的有效平面坐标")
+        # Horizontal optical axis: shift framing, never tilt the camera.
+        if not v.get("composition_locked"):
+            v["shift_y"] = min(.04, max(.015, v.get("shift_y") or .025))
+        else:
+            v.setdefault("shift_y", 0.)
         if mode == "oblique":
+            if not v.get("front_normal") and (abs(dx)<1e-6 or abs(dy)<1e-6):
+                raise ValueError("正交空间斜向机位应同时改变 X、Y。正对墙时用 front，斜墙请给 front_normal")
             continue
         normal = v.get("front_normal")
         if normal is None:

@@ -22,14 +22,14 @@ UTF-8，平面 x 向右、y 向上。单位为 mm 或 unknown，未校准时用�
   ],
   "openings":[{"id":"D1","wall":"A","type":"door","offset":600,"width":900,"offset_status":"calc","width_status":"read","note":"500 + 100"}],
   "rooms":[{"name":"Room","polygon":[[100,100],[4100,100],[4100,3300],[100,3300]]}],
-  "measurements":[{"label":"X","type":"clear","walls":["B","D"],"value":4000,"status":"read"},{"label":"Y","type":"chain","parts":[1100,2100],"value":3200,"status":"read"}],
+  "measurements":[{"label":"X","type":"clear","walls":["B","D"],"value":4000,"status":"read"},{"label":"Y","type":"chain","basis":"clear","walls":["A","C"],"parts":[1100,2100],"value":3200,"status":"read"}],
   "issues":[]
 }
 ```
 
 - 每项来源选 read 清晰读数、confirmed 设计师已确认、calc 唯一推算、estimated 暂估、doubtful 存疑。注明页码、位置与推定依据。未证实的墙和洞口不要默认当 read。状态字段见样例。issues 各含 text 和 status，纯高度问题另加 scope 为 model。
 - 门窗分别为 door、window、opening（无门洞口）。可选 sill 窗台标高、head 洞顶标高、height_status。门扇方向明确才给 swing，如 {"hinge":"start","side":1}，side 是沿墙左法向 1 或右法向 -1。墙的 free_end 仅用于已辨认的独立端。房间多边形沿内墙面逆时针。defaults 可给 wall_height、wall_height_status、door_head、window_sill、window_head、height_status。
-- measurements 的 clear 核平行墙净距，overall 核外包，chain 核分段总和。保留原始凭据，不能只把已画好的坐标反算成“手稿读数”。
+- measurements 的 clear 核平行墙净距，overall 核外包，chain 核分段总和及关联墙间距，须给 walls 和 basis（clear 净距、overall 外包、center 中心距）。无关联只能出草稿。校验整段不代表各分段定位正确，关键分段各自绑定墙另验。房间边界按内皮，明确的开放区可给 open_plan 为 true。先运行检查，改图时删除两个确认字段，未确认不得代签。。保留原始凭据，不能只把已画好的坐标反算成“手稿读数”。
 
 ## 实际出图
 
@@ -37,7 +37,7 @@ UTF-8，平面 x 向右、y 向上。单位为 mm 或 unknown，未校准时用�
 
 1. 先用[轻量脚本](../scripts/draft.py)，只需 Python 标准库。执行下方第一行，打开 preview.svg 并核对墙、洞口、推定和单位。draft.dxf 是线段草稿，CL 表示中心距，独立 ESTIMATE 图层，非完整工程标注。错位或越界时复核坐标，仍无解可暂不画冲突洞口，保留原记录和遗漏清单，不能静默修短或移走。没有 Python 时尽量直接交可编辑 SVG 和结构数据，说明未出 DXF。
 2. 有毫米依据和依赖时，继续运行[检查](../scripts/check_plan.py)及[详细出图](../scripts/plan_to_cad.py)，二者共用[几何库](../scripts/plan_lib.py)。缺依赖可用项目虚拟环境安装 [requirements](../scripts/requirements.txt)，不修改系统 Python。检查退出 1 为错误，修正前保留线稿。退出 2 为待核，可用 --draft 出详图。退出 0 仍需视觉核对。预览 PNG 来自 DXF 回读。转角外伸按半墙厚近似，异厚交接、斜墙、墙垛和非矩形外墙必须复核，不能把推定当现场实测。
-3. 非草稿版必须有比例、有效测量、闭合核对、疑点解决且设计师明确确认该版本，才在副本标 designer_approved 为 true，去掉 --draft，另存新目录。任何修改撤销旧确认。回读 DXF 检查单位、图层、墙洞、标注和方向。图纸不代替现场复核或施工审定。
+3. 非草稿版必须有比例、有效测量、闭合核对、疑点解决且设计师明确确认该版本，才在副本标 designer_approved 为 true 并把该次检查 revision.txt 内容写入 approved_revision，去掉 --draft，另存新目录。任何修改撤销旧确认。回读 DXF 检查单位、图层、墙洞、标注和方向。图纸不代替现场复核或施工审定。
 
 ```powershell
 py -3 -B "$S/draft.py" "$Plan" --out "01-draft"

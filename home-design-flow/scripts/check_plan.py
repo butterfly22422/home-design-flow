@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+from geometry import dimensions, revision
 import sys
 from pathlib import Path
 
@@ -61,25 +62,15 @@ def check(data, views=None, tol=5.0, *, plan_only=False):
                 errors.append(f"墙 {k} 上的洞口 {n1} 和 {n2} 重叠。")
 
     # 3. 实测尺寸与几何是否吻合（这是「精确」的关键检查）
+    failures, notes = dimensions(data, tol)
+    errors.extend(failures)
+    warnings.extend(notes)
     for m in data["measurements"]:
-        label, value = m["label"], float(m["value"])
-        if m["type"] in ("clear", "overall"):
-            a, b = ws[m["walls"][0]], ws[m["walls"][1]]
-            if abs(a.u[0] * b.u[0] + a.u[1] * b.u[1]) < 0.999:
-                errors.append(f"尺寸「{label}」引用的两面墙不平行，无法量净距。")
-                continue
-            d = abs((b.s[0] - a.s[0]) * a.n[0] + (b.s[1] - a.s[1]) * a.n[1])
-            geo = d - a.t / 2 - b.t / 2 if m["type"] == "clear" else d + a.t / 2 + b.t / 2
-        elif m["type"] == "chain":
-            geo = sum(m["parts"])
-        else:
-            errors.append(f"尺寸「{label}」的类型 {m['type']} 不认识。")
-            continue
-        diff = geo - value
-        if abs(diff) > tol:
-            errors.append(f"尺寸「{label}」：记录值 {value:.0f}，按图算出 {geo:.0f}，差 {diff:+.0f} mm。")
+        label, value = m.get("label", "?"), m.get("value")
+        if m.get("status", "read") not in pl.STATUS:
+            errors.append(f"尺寸「{label}」来源状态无效。")
         if m.get("status", "read") in pl.PRIORITY:
-            questions.append((m.get("status"), f"尺寸「{label}」记为 {value:.0f}（{pl.STATUS[m['status']][0]}）。{m.get('note', '')}请复核实际读数。"))
+            questions.append((m.get("status"), f"尺寸「{label}」记为 {value}（{pl.STATUS[m['status']][0]}）。{m.get('note', '')}请复核实际读数。"))
 
     # 4. 汇总需要测绘者确认的项
     d = data["defaults"]
@@ -117,10 +108,28 @@ def check(data, views=None, tol=5.0, *, plan_only=False):
             continue
         questions.append((issue.get("status", "doubtful"), issue["text"]))
 
+    # Check supplied room boundaries against the wall faces, including door spans.
+    solid = pl.wall_polygon(data, cut_openings=False)
+    seen = []
+    for room in data["rooms"]:
+        name = room["name"]
+        poly = Polygon(room["polygon"])
+        if not poly.is_valid or poly.area <= 0:
+            errors.append(f"{name} 轮廓相交或无面积。")
+            continue
+        if poly.intersection(solid.buffer(-tol)).area > tol**2:
+            warnings.append(f"{name} 地面与实墙重叠，核对房间轮廓。")
+        if poly.boundary.difference(solid.buffer(tol)).length > tol and not room.get("open_plan"):
+            warnings.append(f"{name} 边界未贴合墙体，核对是否为开放区域。")
+        for other, shape in seen:
+            if poly.intersection(shape).area > tol**2:
+                errors.append(f"{name} 与 {other} 地面重复。")
+        seen.append((name, poly))
+
     # 5. 视角位置检查（可选）
     if views:
         rooms = [(r["name"], Polygon(r["polygon"])) for r in data["rooms"]]
-        solid = pl.wall_polygon(data, cut_openings=False)
+        from shapely import union_all
         for v in views:
             height = v.get("eye_height", pl.EYE_HEIGHT_MM)
             if not 0 < height < d["wall_height"]:
@@ -128,6 +137,16 @@ def check(data, views=None, tol=5.0, *, plan_only=False):
             if v.get("height_override") is not True and height != pl.EYE_HEIGHT_MM:
                 errors.append(f"机位 {v['name']} 视高应为 {pl.EYE_HEIGHT_MM} mm。")
             p = Point(v["position"])
+            ray = LineString([v["position"], v["look_at"]])
+            holes = []
+            for o in data["openings"]:
+                if o["sill"] <= height <= o["head"]:
+                    wall = ws[o["wall"]]
+                    holes.append(Polygon(wall.rect(o["offset"], o["offset"]+o["width"])).buffer(1))
+            # Ignore the target wall at the far end of the ray.
+            hit = ray.intersection(solid.difference(union_all(holes)))
+            if not hit.is_empty and p.distance(hit) < ray.length - max(w.t for w in ws.values()):
+                warnings.append(f"机位 {v['name']} 到主体之间有墙遮挡。")
             inside = [n for n, poly in rooms if poly.contains(p)]
             if rooms and not inside:
                 warnings.append(f"视角 {v['name']} 的站位不在任何房间里。")
@@ -146,6 +165,7 @@ def awaiting_plan_confirmation(warnings, questions):
 
 def write_reports(data, errors, warnings, questions, out, *, plan_only=False):
     out.mkdir(parents=True, exist_ok=False)
+    (out / "revision.txt").write_text(revision(data), encoding="ascii")
     counts = {}
     for s, _ in questions:
         counts[s] = counts.get(s, 0) + 1
@@ -202,7 +222,7 @@ def main():
           + ("请先核对报告。" if blocked else "校验通过。"))
     for e in errors:
         print("  错误：", e)
-    sys.exit(1 if errors else 2 if args.cad and blocked else 0)
+    sys.exit(1 if errors else 2 if blocked else 0)
 
 
 if __name__ == "__main__":

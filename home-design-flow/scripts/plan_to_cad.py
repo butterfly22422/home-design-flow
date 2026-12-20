@@ -232,7 +232,7 @@ def main():
     import check_plan
 
     errors, warnings, questions = check_plan.check(data, plan_only=True)
-    if not args.draft and (not data.get("measurements") or data.get("designer_approved") is not True):
+    if not args.draft and (data.get("approved_revision") != check_plan.revision(data) or not data.get("measurements") or data.get("designer_approved") is not True):
         raise SystemExit("非草稿版需有核对尺寸和设计师明确确认。")
     if errors:
         raise SystemExit("平面校验有错误。运行 check_plan.py --cad 查看报告。")

@@ -1,7 +1,7 @@
 """在 Blender 里按 plan.json 建模，并按 views.json 出白模图。
 
 用法（不打开界面）：
-  blender -b --factory-startup -P blender_build_render.py -- plan.json views.json 输出目录 [--engine eevee|cycles] [--res 1600x1000]
+  blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P blender_build_render.py -- plan.json views.json 输出目录 [--engine eevee|cycles] [--res 640x400]
 输出：模型.blend、可选 --glb 输出模型.glb、白模图/<视角名>.png
 
 只用 Blender 自带的 Python，不依赖其他包。墙按洞口切成几段方块来拼，不用布尔运算，结果稳定。
@@ -20,17 +20,28 @@ from plan_lib import load, load_views
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(argv) < 3:
-    raise SystemExit("用法：blender -b --factory-startup -P blender_build_render.py -- plan.json views.json 输出目录")
+    raise SystemExit("用法：blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P blender_build_render.py -- plan.json views.json 输出目录")
 plan_path, views_path, out_dir = Path(argv[0]), Path(argv[1]), Path(argv[2])
 engine = "cycles"
-res = (1600, 1000)
+res = (640, 400)
 if "--engine" in argv:
     engine = argv[argv.index("--engine") + 1]
 if "--res" in argv:
     res = tuple(int(v) for v in argv[argv.index("--res") + 1].split("x"))
 
 plan = load(plan_path)
+from geometry import dimensions
+from shots import preview
+failures, notes = dimensions(plan)
+if failures:
+    raise ValueError("，".join(failures))
+for note in notes:
+    print(note)
 views = load_views(views_path)
+if any(v["lens_mm"] < 28 for v in views) and "--wide-approved" not in argv:
+    raise ValueError("需先获得广角授权")
+if any(r.get("floor_z_mm",0) for r in plan["rooms"]) or any(v["floor_z_mm"] for v in views):
+    raise ValueError("白模仅支持同层零标高。错层请先用独立建模脚本，再用 render_views.py 设机位。")
 if not bpy.app.background or bpy.data.filepath or "--factory-startup" not in sys.argv:
     raise ValueError("仅限独立空白后台场景")
 if plan.get("units") != "mm":
@@ -61,7 +72,7 @@ scene = bpy.context.scene
 def material(name, rgb, rough=0.8, alpha=1.0, transmission=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    bsdf = next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED")
     bsdf.inputs["Base Color"].default_value = (*rgb, 1)
     bsdf.inputs["Roughness"].default_value = rough
     if transmission:
@@ -183,14 +194,14 @@ sun_obj.rotation_euler = (math.radians(50), 0, math.radians(plan.get("sun_azimut
 collection.objects.link(sun_obj)
 world = bpy.data.worlds.new("天空")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.75, 0.82, 0.9, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
+next(n for n in world.node_tree.nodes if n.type=="BACKGROUND").inputs["Color"].default_value = (0.75, 0.82, 0.9, 1)
+next(n for n in world.node_tree.nodes if n.type=="BACKGROUND").inputs["Strength"].default_value = 0.8
 scene.world = world
 
 # 渲染设置
 if engine == "cycles":
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = int(argv[argv.index("--samples")+1]) if "--samples" in argv else 32
+    scene.cycles.samples = int(argv[argv.index("--samples")+1]) if "--samples" in argv else 4
     scene.cycles.use_denoising = True
 else:
     for name in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
@@ -211,24 +222,7 @@ except TypeError:
 
 out_dir.mkdir(parents=True, exist_ok=True)
 (out_dir / "白模图").mkdir(exist_ok=True)
-for v in views:
-    px, py = v["position"]
-    tx, ty = v["look_at"]
-    cam_data = bpy.data.cameras.new(v["name"])
-    cam_data.lens = v["lens_mm"]
-    cam_data.sensor_width = 36
-    cam_data.shift_y = v.get("shift_y", 0.0)
-    cam_data.clip_start = 0.05
-    cam = bpy.data.objects.new(v["name"], cam_data)
-    cam.location = (px * M, py * M, v["eye_height"] * M)
-    # 正面与斜向构图均只旋转水平角，保持竖线平行。
-    cam.rotation_euler = (math.radians(90), 0, math.atan2(ty - py, tx - px) - math.radians(90))
-    collection.objects.link(cam)
-    scene.camera = cam
-    scene.render.filepath = str(out_dir / "白模图" / f"{v['name']}.png")
-    bpy.ops.render.render(write_still=True)
-    print(f"已渲染 {v['name']}")
-
+preview(scene, views, out_dir / "白模图", collection)
 bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / "模型.blend"))
 if "--glb" in argv:
     bpy.ops.export_scene.gltf(filepath=str(out_dir / "模型.glb"), export_format="GLB", export_lights=False, export_cameras=False)
