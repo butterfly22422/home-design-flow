@@ -1,6 +1,6 @@
 # 住宅量房到效果图 · home-design-flow
 
-一个中文 Codex 技能。可以从量房手稿开始画 CAD、检查尺寸、搭建 Blender 白模，也能从已有户型图、现场照或效果图开始，单独处理某个环节。
+一个中文 Codex 技能。可以从量房手稿开始画 CAD、检查尺寸、搭建 Blender 白模，也能从已有户型图、现场照或效果图开始，单独处理某个环节。模型做好后，还能继续做全景看房网页和漫游视频。
 
 ## 安装到 Codex
 
@@ -34,6 +34,7 @@
 | 平面线稿与初版 DXF | Python 3.10 或更高版本，轻量脚本仅用标准库 |
 | 尺寸校验、分层 DXF、平面预览 | 在技能目录运行 `python -B scripts/environment.py --install cad` |
 | 三维白模与机位图 | 可执行 Blender，建议使用 4.5 LTS |
+| 全景看房、漫游视频 | 带家具、材质和灯光的完整 Blender 模型，视频另需 ffmpeg 和 Python 的 OpenCV |
 | 实际生成或修改效果图 | 当前会话需具备相应的图像工具 |
 
 先检查系统、已有环境和应用。进入技能目录运行 `python -B scripts/environment.py` 查看可用环境，加 `--install cad` 或 `--install blender` 只补缺项。若缺少 Python 或包管理器，按[环境说明](home-design-flow/references/workflow.md)操作。Windows 用户可使用 py -3，Mac 用户可使用 python3。酷家乐由其他对话操作，这里接收已有底图。
@@ -41,6 +42,14 @@
 ## 从选片到精渲
 
 先定设计范围。可以只还原，也可以授权完善或重新设计。主机位优先正面一点透视，斜向两点透视，立线垂直，完成面以上 1200 mm。镜头默认 32 mm，全画幅短于 28 mm 要先获得许可。先拍 640×400 的预览，核对主体裁切、遮挡、画边拉伸、重复机位。选定后从同一份模型只精渲指定机位。见[机位操作](home-design-flow/references/camera.md)。模型及机位记录变更后须重新选片。两次输出保留场景清单。外链贴图、复杂着色器、视觉遮挡和 AI 改图仍需逐图核实。
+
+## 全景和漫游视频
+
+> 使用 $home-design-flow 把这个 Blender 模型做成手机能点开的全景看房，带小平面图，能切白天和夜晚。
+
+> 用定稿模型做一条一镜到底的漫游视频，先给我低清预览看走法。
+
+这两部分只写经验，不规定做法。方案还在改时先做全景，定稿后再拍视频。[全景经验](home-design-flow/references/panorama.md)里有站位、出图和网页的省时办法，[视频经验](home-design-flow/references/video.md)里有防闪、少渲画面和路线检查。耗时数字来自一台 M4 Pro，换机器请先试渲。
 
 ## 持续添加风格
 
@@ -50,4 +59,4 @@
 
 从仓库根目录用带 CAD 依赖的解释器执行 `python -B -m unittest discover -s tests`。分段尺寸需同时绑定实际墙和口径，未绑定可先出草稿。非草稿须明确确认，版本摘要见[量房规则](home-design-flow/references/survey.md)。尺寸及输出仍需现场复核。
 
-[技能入口](home-design-flow/SKILL.md) · [量房与平面](home-design-flow/references/survey.md) · [模型与交接](home-design-flow/references/model.md) · [来源及第三方许可](home-design-flow/references/sources.md)
+[技能入口](home-design-flow/SKILL.md) · [量房与平面](home-design-flow/references/survey.md) · [模型与交接](home-design-flow/references/model.md) · [全景经验](home-design-flow/references/panorama.md) · [视频经验](home-design-flow/references/video.md) · [来源及第三方许可](home-design-flow/references/sources.md)
